@@ -37,6 +37,13 @@ def init_arangodb() -> bool:
         except CollectionCreateError as e:
             return False
 
+    if not db.has_collection('users'):
+        try:
+            db.create_collection('users')
+            print("Создана коллекция users")
+        except CollectionCreateError:
+            return False
+
     # Edge-коллекция (рёбра графа)
     if not db.has_collection('forked_from'):
         try:

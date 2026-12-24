@@ -9,6 +9,19 @@ class LossRecord(BaseModel):
     step: int = Field(..., ge=0, description="Номер шага")
     loss: float = Field(..., ge=0, description="Значение loss")
 
+
+class User(BaseModel):
+    name: str = Field(min_length=1, examples=["Иван"])
+    email: str = Field(min_length=1, examples=["ivan@example.com"])
+
+
+class AccuracyRecord(BaseModel):
+    experiment_id: str = Field(min_length=1)
+    user_id: str = Field(min_length=1, description="Ключ _key пользователя из ArangoDB")
+    step: int = Field(ge=0, le=4294967295)
+    accuracy: float = Field(ge=0, le=1, examples=[0.95])
+
+
 class Experiment(BaseModel):
     """Конфигурация эксперимента (для ArangoDB).
     

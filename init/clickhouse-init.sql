@@ -9,3 +9,11 @@ CREATE TABLE IF NOT EXISTS llm_lab.training_loss (
 -- Главный индекс: данные физически лежат отсортированными по (experiment_id, step).
 -- experiment_id первым — основной паттерн доступа: "все шаги для одного эксперимента".
 ORDER BY (experiment_id, step);
+
+CREATE TABLE IF NOT EXISTS llm_lab.training_accuracy (
+    experiment_id String,
+    user_id String,
+    step UInt32,
+    accuracy Float64
+) ENGINE = MergeTree()
+ORDER BY (experiment_id, step);

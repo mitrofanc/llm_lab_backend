@@ -1,6 +1,6 @@
-from fastapi import APIRouter
-from app.models import LossRecord
-from app.database import get_clickhouse_client
+from fastapi import APIRouter, HTTPException
+from app.models import LossRecord, AccuracyRecord
+from app.database import get_clickhouse_client, get_arango_db
 
 router = APIRouter(prefix="/training", tags=["Журнал функций потерь (ClickHouse)"])
 
@@ -35,3 +35,37 @@ async def get_experiment_ids():
         "SELECT DISTINCT experiment_id FROM training_loss",
     )
     return [{"experiment_id": row[0]} for row in result.result_rows]
+
+
+@router.get("/loss/max", summary="Максимальный loss по всем данным или по эксперименту")
+def get_max_loss(experiment_id: str | None = None):
+    query = "SELECT maxOrNull(loss) FROM training_loss"
+    parameters = {}
+    if experiment_id is not None:
+        query += " WHERE experiment_id = %(id)s"
+        parameters["id"] = experiment_id
+    result = get_clickhouse_client().query(query, parameters=parameters)
+    return {"max_loss": result.result_rows[0][0]}
+
+
+@router.post("/accuracy", summary="Записать точность модели на шаге обучения")
+def log_accuracy(record: AccuracyRecord):
+    if not get_arango_db().collection("users").has(record.user_id):
+        raise HTTPException(status_code=404, detail="Пользователь не найден")
+
+    get_clickhouse_client().insert(
+        "training_accuracy",
+        [[record.experiment_id, record.user_id, record.step, record.accuracy]],
+        column_names=["experiment_id", "user_id", "step", "accuracy"],
+    )
+    return {"status": "logged"}
+
+
+@router.get("/experiments/{experiment_id}/accuracy", summary="Получить точность модели по шагам")
+def get_accuracy(experiment_id: str):
+    result = get_clickhouse_client().query(
+        "SELECT user_id, step, accuracy FROM training_accuracy "
+        "WHERE experiment_id = %(id)s ORDER BY step",
+        parameters={"id": experiment_id},
+    )
+    return list(result.named_results())
